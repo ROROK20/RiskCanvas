@@ -56,7 +56,7 @@ def test_the_preview_is_the_state_a_no_backend_deploy_serves():
     assert m["og"]["badge"] == "Demo data"
     assert m["og"]["build"] == "production, no NEXT_PUBLIC_API_URL"
     assert m["screenshot"]["badge"] == "Live engine", "the README screenshot stays the live-engine capture"
-    assert m["og"]["metric_cards"].startswith("VAR 95% (1D) ") and m["og"]["metric_cards"] != m["metric_cards"]
+    assert m["og"]["metric_cards"].startswith("Bad-day loss VaR 95%, 1 day ") and m["og"]["metric_cards"] != m["metric_cards"]
 
 
 def test_the_metadata_describes_every_deploy():
@@ -88,12 +88,13 @@ def test_the_captured_cards_are_what_the_engine_computes_for_the_captured_reques
     assert out.status_code == 200, out.text[:200]
     r, p = out.json()["risk"], out.json()["performance"]
     assert _manifest()["metric_cards"] == (
-        f"VAR 95% (1D) {_pct(r['var_95_1d'])} {_usd(r['var_95_1d'])} "
-        f"VAR 99% (1D) {_pct(r['var_99_1d'])} {_usd(r['var_99_1d'])} "
-        f"CVAR 95% {_pct(r['cvar_95'])} {_usd(r['cvar_95'])} "
-        f"MAX DD {_pct(r['max_drawdown'])} "
-        f"SHARPE {p['sharpe']:.2f} SORTINO {p['sortino']:.2f} "
-        f"CAGR {_pct(p['cagr'])} ANNUAL VOL {_pct(r['annual_vol'])} CALMAR {p['calmar']:.2f} "
-        f"SKEWNESS {r['skewness']:.2f} EXCESS KURT. {r['excess_kurtosis']:.2f} "
-        f"VAR 95% (10D) {_pct(r['var_95_10d'])}"
+        f"Bad-day loss VaR 95%, 1 day {_pct(r['var_95_1d'])} {_usd(r['var_95_1d'])} "
+        f"Severe-day loss VaR 99%, 1 day {_pct(r['var_99_1d'])} {_usd(r['var_99_1d'])} "
+        f"Bad-day average CVaR 95%, 1 day {_pct(r['cvar_95'])} {_usd(r['cvar_95'])} "
+        f"Deepest fall Max drawdown {_pct(r['max_drawdown'])} "
+        f"Reward per risk Sharpe ratio {p['sharpe']:.2f} Reward per downside Sortino ratio {p['sortino']:.2f} "
+        f"Yearly growth CAGR {_pct(p['cagr'])} Yearly swings Annual volatility {_pct(r['annual_vol'])} "
+        f"Growth per fall Calmar ratio {p['calmar']:.2f} "
+        f"Lopsidedness Skewness {r['skewness']:.2f} Tail heaviness Excess kurtosis {r['excess_kurtosis']:.2f} "
+        f"Bad two-week loss VaR 95%, 10 days {_pct(r['var_95_10d'])}"
     )

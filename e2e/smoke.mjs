@@ -318,6 +318,18 @@ try {
   await check("UI discloses synthetic inputs", () => {
     if (!uiText.includes("Synthetic inputs, not market data.")) throw new Error("disclosure missing");
   });
+  // The disclosure's first line stays on the first screen; its full text sits one
+  // click away behind "How it works" (a closed <details>, absent from innerText).
+  await check("UI first screen: what the tool does, the engine named on screen, the full disclosure one click away", async () => {
+    if (!uiText.includes("RiskCanvas estimates how much a mix of investments could drop.")) throw new Error("value line missing");
+    const status = await page.getByTestId("data-status").innerText();
+    if (status !== "Computed by the Python engine.") throw new Error(`status line reads "${status}"`);
+    const summary = page.getByTestId("synthetic-disclosure").locator("summary");
+    await summary.click();
+    const caption = await page.getByTestId("data-caption").innerText();
+    if (!caption.includes("computed by the Python engine")) throw new Error(`caption reads "${caption}"`);
+    await summary.click();
+  });
   await check("UI shows the engine-estimated stress beta and its source", () => {
     const b = uiText.match(/Stress beta (-?\d+\.\d+) \(estimated by the engine from the synthetic market series\)/);
     if (!b) throw new Error("stress beta line missing or not engine-estimated");
@@ -364,7 +376,8 @@ try {
     await page.getByText("Add an asset to see its risk").waitFor({ timeout: 15000 });
     const body = await page.innerText("body");
     if (!body.includes("No assets")) throw new Error('badge is not "No assets"');
-    if (/VaR 95% \(1d\)|Crisis Stress Tests|Monte Carlo Fan/i.test(body)) throw new Error("stale results still on screen");
+    if (/Bad-day loss|VaR 95%, 1 day|Crisis Stress Tests|Monte Carlo Fan/i.test(body)) throw new Error("stale results still on screen");
+    if (await page.getByTestId("risk-readouts").count()) throw new Error("stale risk readouts still in the page");
   });
   await check("0 console errors", () => {
     if (consoleErrors.length) throw new Error(`${consoleErrors.length}: ${consoleErrors.slice(0, 3).join(" | ")}`);
@@ -603,12 +616,16 @@ try {
   );
   const broken = await brokenCtx.newPage();
   await broken.goto(UI, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await check("engine error: the banner and footer say it answered with an error", async () => {
+  await check("engine error: the status line, the disclosure and the footer say it answered with an error", async () => {
     await broken.getByText("Demo data", { exact: true }).first().waitFor({ timeout: 30000 });
+    const status = await broken.getByTestId("data-status").innerText();
+    if (!status.includes("the engine answered with an error (HTTP 500)")) throw new Error(`status line reads "${status}"`);
+    await broken.getByTestId("synthetic-disclosure").locator("summary").click();
     const caption = await broken.getByTestId("data-caption").innerText();
     if (!caption.includes("The engine answered with an error (HTTP 500)")) throw new Error(caption);
+    const footer = await broken.locator("footer").innerText();
+    if (!footer.includes("the engine answered with an error (HTTP 500)")) throw new Error("footer does not say so");
     const body = await broken.innerText("body");
-    if (!body.includes("the engine answered with an error (HTTP 500)")) throw new Error("footer does not say so");
     if (/unreachable|could not be reached/i.test(body)) throw new Error("it calls the engine unreachable");
   });
 
@@ -624,15 +641,19 @@ try {
   await demo.goto(UI, { waitUntil: "domcontentloaded", timeout: 60000 });
   await check('demo mode: "Demo data" badge with the engine unreachable', async () => {
     await demo.getByText("Demo data", { exact: true }).first().waitFor({ timeout: 30000 });
+    const status = await demo.getByTestId("data-status").innerText();
+    if (!status.includes("the engine could not be reached in time")) throw new Error(`status line reads "${status}"`);
+    const summary = demo.getByTestId("synthetic-disclosure").locator("summary");
+    await summary.click();
     const caption = await demo.getByTestId("data-caption").innerText();
     if (!caption.includes("The engine could not be reached in time")) throw new Error(caption);
+    await summary.click();
     if (/start the api/i.test(await demo.innerText("body"))) throw new Error("it tells a visitor to start the API");
   });
   // frontend/public/og.png is this state; docs/capture.json records its figures.
   await check("demo mode: the default cards are the ones the social-preview image shows", async () => {
     const recorded = JSON.parse(readFileSync(join(ROOT, "docs", "capture.json"), "utf8")).og.metric_cards;
-    const body = await demo.innerText("body");
-    const cards = (body.match(/VaR 95% \(1d\)[\s\S]*?VaR 95% \(10d\)\s*\S+/i) || [""])[0].replace(/\s+/g, " ");
+    const cards = (await demo.getByTestId("risk-readouts").innerText()).replace(/\s+/g, " ").trim();
     if (cards !== recorded) throw new Error(`page: ${cards} | og.png: ${recorded}`);
   });
   await check("demo mode: 100% TSLA (beta 1.9) compounds the path: GFC -79.94%, every loss above -100%", async () => {

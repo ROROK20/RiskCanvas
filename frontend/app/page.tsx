@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type CSSProperties } from "react";
 import {
   analyzePortfolio,
   AVAILABLE_ASSETS,
@@ -9,7 +9,7 @@ import {
 } from "@/lib/mockRisk";
 import { API_URL } from "@/lib/api";
 import { liveAnalyzePortfolio } from "@/lib/liveRisk";
-import { analysedShares, heldFractions, RECOMPUTE_CAPTION } from "@/lib/dashboardState.mjs";
+import { analysedShares, heldFractions, RECOMPUTE_CAPTION, RECOMPUTE_STATUS } from "@/lib/dashboardState.mjs";
 import { debouncedRequest, demoCopy, demoReason, ENGINE_DEBOUNCE_MS, NO_ENGINE } from "@/lib/engineRequest.mjs";
 import { fmtPct, fmtUsd } from "@/lib/format";
 import { AllocationStrip } from "@/components/AllocationStrip";
@@ -28,44 +28,59 @@ type Shown = keyof typeof RECOMPUTE_CAPTION;
 
 // Every mode-dependent string lives in ONE total map (demo's in demoCopy, by
 // reason): adding a mode without copy is a compile error, so no secondary ternary
-// can mislabel a state.
-const MODE_COPY: Record<Exclude<DataMode, "demo">, { badge: string; title: string; footer: string; math: string }> = {
+// can mislabel a state. `status` is the short line that stays on the first screen;
+// `math` is the full sentence behind "How it works".
+const MODE_COPY: Record<
+  Exclude<DataMode, "demo">,
+  { badge: string; title: string; footer: string; math: string; status: string }
+> = {
   live: {
     badge: "Live engine",
     title: "Connected to the live RiskCanvas Python engine",
     footer: "Live results from the Python engine (numpy/scipy) on synthetic inputs",
     math: "Every risk number on this page is computed by the Python engine (numpy/scipy) from these synthetic series; the return histogram is binned in your browser from the same series.",
+    status: "Computed by the Python engine.",
   },
   loading: {
     badge: "Connecting…",
     title: "Connecting to the engine…",
     footer: "Connecting to the Python engine…",
-    // Replaced by RECOMPUTE_CAPTION[shown]: what is on screen while loading.
+    // Replaced by RECOMPUTE_CAPTION[shown] and RECOMPUTE_STATUS[shown]: what is on
+    // screen while loading.
     math: RECOMPUTE_CAPTION.none,
+    status: RECOMPUTE_STATUS.none,
   },
   empty: {
     badge: "No assets",
     title: "The portfolio holds nothing",
     footer: "Add an asset to compute its risk",
     math: "The portfolio holds nothing: add an asset, or raise a weight above 0%.",
+    status: "No portfolio to analyse.",
   },
   error: {
     badge: "Error",
     title: "The in-browser fallback failed",
     footer: "Error: see the message above",
     math: "Neither the engine nor the in-browser fallback produced a result.",
+    status: "The in-browser fallback failed.",
   },
 };
 
 // The panel shown instead of results, per mode (total map: no mode can fall
-// through to another's text, e.g. "Every weight is 0%" while computing).
-const NO_RESULT_COPY: Record<DataMode, { title: string; detail: string }> = {
-  live: { title: "Computing…", detail: "Waiting for the first result." },
-  demo: { title: "Computing…", detail: "Waiting for the first result." },
-  loading: { title: "Computing…", detail: "Waiting for the first result." },
-  empty: { title: "Add an asset to see its risk", detail: "Every weight is 0%: there is no portfolio to analyse." },
-  error: { title: "No result to show", detail: "" },
+// through to another's text, e.g. "Every weight is 0%" while computing). `late`: a
+// result is on its way, so "Computing…" fades in only if computing outlasts the hero's
+// entrance (a quick first result never flashes it) and the results' space is held; an
+// answer to the reader's own action (empty, error) shows at once.
+const NO_RESULT_COPY: Record<DataMode, { title: string; detail: string; late: boolean }> = {
+  live: { title: "Computing…", detail: "Waiting for the first result.", late: true },
+  demo: { title: "Computing…", detail: "Waiting for the first result.", late: true },
+  loading: { title: "Computing…", detail: "Waiting for the first result.", late: true },
+  empty: { title: "Add an asset to see its risk", detail: "Every weight is 0%: there is no portfolio to analyse.", late: false },
+  error: { title: "No result to show", detail: "", late: false },
 };
+
+// The hero's entrance: one delay per element, in ms (globals.css, .enter).
+const delay = (ms: number) => ({ "--enter-delay": `${ms}ms` }) as CSSProperties;
 
 // The status annunciator, by mode. A nominal state stays unlit; only a state the
 // reader must weigh lights up.
@@ -140,6 +155,7 @@ export default function Home() {
 
   const copy = mode === "demo" ? demoCopy(whyDemo) : MODE_COPY[mode];
   const caption = mode === "loading" ? RECOMPUTE_CAPTION[shown] : copy.math;
+  const status = mode === "loading" ? RECOMPUTE_STATUS[shown] : copy.status;
 
   const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
   // Both the engine and the in-browser estimate rescale the held weights to
@@ -176,7 +192,15 @@ export default function Home() {
         <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-3 px-4 py-2.5 sm:px-8">
           <div className="min-w-0">
             <p className="text-base font-bold leading-5">RiskCanvas</p>
-            <p className="hidden text-xs leading-4 text-label sm:block">Portfolio Risk Analytics</p>
+            <p className="text-xs leading-4 text-label">
+              <span className="hidden sm:inline">Portfolio Risk Analytics · </span>
+              <a
+                href="https://rohankhiani.vercel.app/work"
+                className="underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-readout"
+              >
+                Built by Rohan Khiani
+              </a>
+            </p>
           </div>
           <div className="flex items-center gap-2 sm:gap-4">
             <div
@@ -196,35 +220,52 @@ export default function Home() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-[84rem] px-4 pb-10 pt-7 sm:px-8 lg:pt-8">
-        {analysis ? (
-          <Hero analysis={analysis} initialValue={initialValue} />
-        ) : (
-          <div data-testid="no-results" className="min-h-[9rem] lg:min-h-[11.5rem]">
-            <h1 className="needs-script text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
-              {NO_RESULT_COPY[mode].title}
-            </h1>
-            <p className="needs-script mt-2 text-sm text-label">{mode === "error" ? errorMsg : NO_RESULT_COPY[mode].detail}</p>
-            <noscript>
-              <p className="text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
-                The figures need JavaScript. Turn it on to see them.
-              </p>
-            </noscript>
-          </div>
-        )}
+      <div className="mx-auto max-w-[84rem] px-4 pb-10 pt-6 sm:px-8 lg:pt-8">
+        {/* What the page is for, before what it found: prerendered, true in every mode. */}
+        <p data-testid="value-line" className="enter enter-support max-w-[44rem] text-lg leading-7 text-readout sm:text-xl sm:leading-8" style={delay(0)}>
+          RiskCanvas estimates how much a mix of investments could drop.
+        </p>
+        <div className="mt-2 sm:mt-3">
+          {analysis ? (
+            <Hero analysis={analysis} initialValue={initialValue} />
+          ) : (
+            <div data-testid="no-results" className={clsx("hero-placeholder", NO_RESULT_COPY[mode].late && "reveal-late")}>
+              <h1 className="needs-script text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
+                {NO_RESULT_COPY[mode].title}
+              </h1>
+              <p className="needs-script mt-2 text-sm text-label">{mode === "error" ? errorMsg : NO_RESULT_COPY[mode].detail}</p>
+              <noscript>
+                <p className="text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
+                  The figures need JavaScript. Turn it on to see them.
+                </p>
+              </noscript>
+            </div>
+          )}
+        </div>
 
-        {/* Synthetic-input disclosure: true in every mode. */}
-        <aside
-          data-testid="synthetic-disclosure"
-          className="mt-5 grid gap-x-8 gap-y-1 border border-rule-strong px-4 py-2.5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]"
-        >
-          <p className="text-base font-bold leading-6 text-readout">Synthetic inputs, not market data.</p>
-          <p className="max-w-[90ch] text-sm text-label">
+        {/* Synthetic-input disclosure, true in every mode. Its first line stays on the
+            first screen; the full text is one click away, never removed. */}
+        <details data-testid="synthetic-disclosure" className="disclosure enter-fade mt-4 text-sm leading-6" style={delay(300)}>
+          <summary className="cursor-pointer">
+            <span className="font-bold text-readout">Synthetic inputs, not market data.</span>{" "}
+            <span data-testid="data-status" className="text-label">{status}</span>{" "}
+            <span className="text-label">
+              The crash paths are synthetic too, each matched to a crisis&apos;s documented S&amp;P 500
+              drawdown.
+            </span>{" "}
+            <span className="disclosure-toggle whitespace-nowrap text-readout">
+              How it works
+              <svg aria-hidden viewBox="0 0 16 16" className="disclosure-chevron">
+                <path d="M4 6.5L8 10.5L12 6.5" />
+              </svg>
+            </span>
+          </summary>
+          <p className="disclosure-body mt-2 max-w-[90ch] border-l border-rule-strong pl-3 text-label">
             Each asset is a seeded {SYNTHETIC_DAYS}-day series from a one-factor model (shared
             fat-tailed market shock, plausible betas and volatilities) generated in your browser.{" "}
             <span data-testid="data-caption" className="text-readout">{caption}</span>
           </p>
-        </aside>
+        </details>
 
         <section aria-labelledby="allocation-heading" className="mt-6">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -237,7 +278,7 @@ export default function Home() {
                 Total: {totalWeight.toFixed(0)}%{rescaled ? " → analysed as 100% invested" : ""}
               </p>
               <div className="flex items-center gap-2">
-                <label htmlFor="portfolio-value" className="legend whitespace-nowrap">Portfolio Value ($)</label>
+                <label htmlFor="portfolio-value" className="legend whitespace-nowrap">Portfolio value ($)</label>
                 <input
                   id="portfolio-value"
                   type="number"
@@ -308,7 +349,7 @@ export default function Home() {
                   onClick={() => removeAsset(asset)}
                   // 44px square for a finger; the negative margin lays it out at 28px, its old
                   // width, so its box reaches into the gaps beside it and the slider keeps its length.
-                  className="col-start-4 row-start-1 -mx-2 h-11 w-11 text-xs text-label transition-colors duration-150 hover:text-readout sm:[@media(pointer:fine)]:mx-0 sm:[@media(pointer:fine)]:h-7 sm:[@media(pointer:fine)]:w-7"
+                  className="press col-start-4 row-start-1 -mx-2 h-11 w-11 text-xs text-label hover:text-readout sm:[@media(pointer:fine)]:mx-0 sm:[@media(pointer:fine)]:h-7 sm:[@media(pointer:fine)]:w-7"
                 >
                   ✕<span className="sr-only"> Remove {asset}</span>
                 </button>
@@ -330,21 +371,21 @@ export default function Home() {
                   key={a}
                   type="button"
                   onClick={() => addAsset(a)}
-                  className="min-h-11 border border-rule px-2 font-mono text-xs text-label transition-colors duration-150 hover:border-rule-strong hover:text-readout sm:[@media(pointer:fine)]:min-h-7"
+                  className="press min-h-11 border border-rule px-2 font-mono text-xs text-label hover:border-rule-strong hover:text-readout sm:[@media(pointer:fine)]:min-h-7"
                 >
                   + {a}
                 </button>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="legend mr-1">Quick Presets</h3>
+              <h3 className="legend mr-1">Quick presets</h3>
               {Object.entries(presets).map(([name, w]) => (
                 <button
                   key={name}
                   type="button"
                   title={Object.keys(w).join(" · ")}
                   onClick={() => setWeights(w as Record<string, number>)}
-                  className="min-h-11 border border-rule px-2 text-xs font-bold transition-colors duration-150 hover:border-rule-strong sm:[@media(pointer:fine)]:min-h-7"
+                  className="press min-h-11 border border-rule px-2 text-xs font-bold hover:border-rule-strong sm:[@media(pointer:fine)]:min-h-7"
                 >
                   {name}
                 </button>
@@ -353,7 +394,7 @@ export default function Home() {
           </div>
         </section>
 
-        {analysis && (
+        {analysis ? (
           <>
             <InstrumentPanel metrics={analysis.metrics} initialValue={initialValue} />
             <div className="mt-8 grid gap-x-12 gap-y-10 border-t border-rule pt-5 lg:grid-cols-2">
@@ -362,6 +403,10 @@ export default function Home() {
             </div>
             <StressLadder results={analysis.stressResults} beta={analysis.stressBeta} initialValue={initialValue} />
           </>
+        ) : (
+          // While the first result is on its way, its space is held, so the footer starts
+          // below the fold instead of showing and then jumping away when the result lands.
+          NO_RESULT_COPY[mode].late && <div aria-hidden className="needs-script min-h-screen" />
         )}
 
         <footer className="mt-12 flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-rule pt-5 text-xs text-label">
@@ -371,7 +416,15 @@ export default function Home() {
                 the `loading` state claim "Demo data" on every cold load. */}
             {copy.footer}
           </p>
-          <p>v0.1.0</p>
+          <p>
+            v0.1.0 ·{" "}
+            <a
+              href="https://rohankhiani.vercel.app/work"
+              className="underline decoration-rule-strong underline-offset-4 transition-colors duration-150 hover:text-readout"
+            >
+              Built by Rohan Khiani
+            </a>
+          </p>
         </footer>
       </div>
     </main>
@@ -380,28 +433,34 @@ export default function Home() {
 
 /**
  * The point of the page, in plain words, built only from figures the instruments
- * below also show: the one-day VaR 95% in dollars and the deepest stress rung.
+ * below also show: the one-day VaR 95% in dollars (the "Bad-day loss" readout) and
+ * the deepest stress rung. The lines rise in once when it mounts and each figure
+ * settles after its line; a new portfolio changes the figures in place, at once.
  */
 function Hero({ analysis, initialValue }: { analysis: PortfolioAnalysis; initialValue: number }) {
   const worst = rankByLoss(analysis.stressResults)[0];
   return (
-    <div className="lg:min-h-[11.5rem]">
-      <h1 className="text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
-        <span className="block">
-          On one day in twenty, this portfolio loses at least{" "}
-          <span className="figure font-bold">{fmtUsd(analysis.metrics.var95_1d * initialValue)}</span>.
+    <h1 className="text-[1.75rem] leading-tight sm:text-[2.25rem] lg:text-[2.5rem]">
+      <span className="enter block" style={delay(0)}>
+        On one day in twenty, this portfolio loses at least{" "}
+        <span className="figure settle font-bold" style={delay(160)}>
+          {fmtUsd(analysis.metrics.var95_1d * initialValue)}
         </span>
-        {worst && (
-          <span className="mt-1 block">
-            Its worst stress path, <span className="lg:whitespace-nowrap">{worst.name}</span>, draws it down{" "}
-            <span className="figure-amber font-bold">{fmtPct(Math.abs(worst.portfolioDrawdown))}</span>, or{" "}
-            <span className="figure-amber font-bold">{fmtUsd(worst.portfolioDrawdown * initialValue)}</span>.
+        .
+      </span>
+      {worst && (
+        <span className="enter enter-support mt-1 block" style={delay(110)}>
+          Its worst stress path, <span className="lg:whitespace-nowrap">{worst.name}</span>, draws it down{" "}
+          <span className="figure-amber settle font-bold" style={delay(270)}>
+            {fmtPct(Math.abs(worst.portfolioDrawdown))}
           </span>
-        )}
-      </h1>
-      <p className="mt-2 text-sm text-label">
-        One-day VaR 95% on the synthetic series, and the deepest of the calibrated synthetic S&amp;P 500 paths below.
-      </p>
-    </div>
+          , or{" "}
+          <span className="figure-amber settle font-bold" style={delay(320)}>
+            {fmtUsd(worst.portfolioDrawdown * initialValue)}
+          </span>
+          .
+        </span>
+      )}
+    </h1>
   );
 }

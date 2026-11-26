@@ -1,18 +1,18 @@
 {
-  "captured": "2026-11-10",
+  "captured": "2026-11-26",
   "screenshot": {
     "path": "docs/screenshot.png",
-    "sha256": "1ededc27a93ea6b914b1fccc5125d8b75b095cff7e2add595298fa1775cf56b3",
+    "sha256": "0e73f4b17ff54d1ab20ee032fb5c946aaf126403726eea9ca8d2bd36a4210e75",
     "viewport": "1440x900 @2x, full page",
     "badge": "Live engine"
   },
   "og": {
     "path": "frontend/public/og.png",
-    "sha256": "6653de2e5f0f428c8a29f3576776876dd7ce30542949abee54f98000f9a08f59",
+    "sha256": "75d36dd4d64ec8349da6d5eb7aa0404075351aa9e230a3b8ef2c6536086ed59c",
     "viewport": "1200x630 @2x, zoom 0.75",
     "badge": "Demo data",
     "build": "production, no NEXT_PUBLIC_API_URL",
-    "metric_cards": "VAR 95% (1D) 1.67% $16,659 VAR 99% (1D) 3.05% $30,542 CVAR 95% 2.69% $26,929 MAX DD -30.84% SHARPE 0.13 SORTINO 0.18 CAGR 2.79% ANNUAL VOL 17.80% CALMAR 0.09 SKEWNESS -0.51 EXCESS KURT. 5.38 VAR 95% (10D) 5.27%"
+    "metric_cards": "Bad-day loss VaR 95%, 1 day 1.67% $16,659 Severe-day loss VaR 99%, 1 day 3.05% $30,542 Bad-day average CVaR 95%, 1 day 2.69% $26,929 Deepest fall Max drawdown -30.84% Reward per risk Sharpe ratio 0.13 Reward per downside Sortino ratio 0.18 Yearly growth CAGR 2.79% Yearly swings Annual volatility 17.80% Growth per fall Calmar ratio 0.09 Lopsidedness Skewness -0.51 Tail heaviness Excess kurtosis 5.38 Bad two-week loss VaR 95%, 10 days 5.27%"
   },
-  "metric_cards": "VAR 95% (1D) 1.62% $16,217 VAR 99% (1D) 3.04% $30,428 CVAR 95% 2.68% $26,792 MAX DD -30.84% SHARPE 0.13 SORTINO 0.18 CAGR 2.79% ANNUAL VOL 17.81% CALMAR 0.09 SKEWNESS -0.51 EXCESS KURT. 5.38 VAR 95% (10D) 5.13%"
+  "metric_cards": "Bad-day loss VaR 95%, 1 day 1.62% $16,217 Severe-day loss VaR 99%, 1 day 3.04% $30,428 Bad-day average CVaR 95%, 1 day 2.68% $26,792 Deepest fall Max drawdown -30.84% Reward per risk Sharpe ratio 0.13 Reward per downside Sortino ratio 0.18 Yearly growth CAGR 2.79% Yearly swings Annual volatility 17.81% Growth per fall Calmar ratio 0.09 Lopsidedness Skewness -0.51 Tail heaviness Excess kurtosis 5.38 Bad two-week loss VaR 95%, 10 days 5.13%"
 }

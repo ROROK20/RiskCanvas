@@ -81,7 +81,8 @@ async function stop(child) {
   }
   throw new Error(`${UI} still answering after next start was stopped`);
 }
-const metricCards = (body) => (body.match(/VaR 95% \(1d\)[\s\S]*?VaR 95% \(10d\)\s*\S+/i) || [""])[0].replace(/\s+/g, " ");
+// The twelve readouts' text, labels and figures in page order (e2e/smoke.mjs reads it the same way).
+const metricCards = async (page) => (await page.getByTestId("risk-readouts").innerText()).replace(/\s+/g, " ").trim();
 
 let browser;
 try {
@@ -95,7 +96,8 @@ try {
   const errors = [];
   let analyzeBody = null;
   const engineRequests = [];
-  const open = async (viewport, zoom, badge, absent, says) => {
+  // `status`: the disclosure's first-screen line; `says`: its full text, behind "How it works".
+  const open = async (viewport, zoom, badge, absent, status, says) => {
     const page = await (await browser.newContext({ viewport, deviceScaleFactor: 2 })).newPage();
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
     page.on("request", (r) => {
@@ -108,14 +110,16 @@ try {
     if (zoom) await page.evaluate((z) => { document.body.style.zoom = String(z); }, zoom);
     await page.waitForTimeout(2500); // chart animations
     const body = await page.innerText("body");
-    for (const must of [badge, says, "Synthetic inputs, not market data."]) {
+    for (const must of [badge, status, "Synthetic inputs, not market data."]) {
       if (!body.includes(must)) throw new Error(`capture is missing "${must}"`);
     }
+    const caption = await page.getByTestId("data-caption").textContent();
+    if (!caption.includes(says)) throw new Error(`the disclosure is missing "${says}"`);
     if (await page.getByText(absent, { exact: true }).count()) throw new Error(`capture shows the "${absent}" badge, not "${badge}"`);
-    return { page, body };
+    return { page, body, cards: await metricCards(page) };
   };
 
-  const full = await open({ width: 1440, height: 900 }, undefined, "Live engine", "Demo data", "computed by the Python engine");
+  const full = await open({ width: 1440, height: 900 }, undefined, "Live engine", "Demo data", "Computed by the Python engine.", "computed by the Python engine");
   await full.page.screenshot({ path: SHOT, fullPage: true });
   await full.page.context().close();
 
@@ -124,7 +128,7 @@ try {
   ui = startUi();
   await up(UI, 120000);
   engineRequests.length = 0;
-  const og = await open({ width: 1200, height: 630 }, 0.75, "Demo data", "Live engine", "This deployment has no engine connected");
+  const og = await open({ width: 1200, height: 630 }, 0.75, "Demo data", "Live engine", "Estimated in your browser.", "This deployment has no engine connected");
   await og.page.screenshot({ path: OG });
   if (engineRequests.length) throw new Error(`the no-engine build called the engine: ${engineRequests[0]}`);
   if (errors.length) throw new Error(`${errors.length} console errors: ${errors.slice(0, 3).join(" | ")}`);
@@ -138,9 +142,9 @@ try {
       viewport: "1200x630 @2x, zoom 0.75",
       badge: "Demo data",
       build: "production, no NEXT_PUBLIC_API_URL",
-      metric_cards: metricCards(og.body),
+      metric_cards: og.cards,
     },
-    metric_cards: metricCards(full.body),
+    metric_cards: full.cards,
   };
   writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + "\n");
   writeFileSync(REQUEST, JSON.stringify(JSON.parse(analyzeBody)) + "\n");

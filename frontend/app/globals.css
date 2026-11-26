@@ -30,6 +30,8 @@
   --figure-amber: var(--amber);
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  /* Entrances and presses: a strong ease-out, so motion starts at once. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 [data-stale="true"] {
@@ -65,7 +67,10 @@ input[type="range"] {
   accent-color: var(--label);
 }
 
-/* Figures, wherever they appear. The colour change is the only motion they get. */
+/*
+ * Figures, wherever they appear. On a recompute the colour change is the only
+ * motion they get: a slider moves them at once, and nothing counts up or back.
+ */
 .figure {
   color: var(--figure);
   transition: color 200ms var(--ease-out-quart);
@@ -76,13 +81,205 @@ input[type="range"] {
   transition: color 200ms var(--ease-out-quart);
 }
 
-/* Instrument legend: engraved capitals. */
+/* A control's label, in sentence case like the rest of the page. */
 .legend {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   line-height: 1.25rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--label);
+}
+
+/*
+ * First screen. The hero rises in once per mount, in the order it reads: the value
+ * line, then the headline's two lines (the first, the lead, travels furthest), each
+ * figure settling just after its line; the disclosure fades in place. Transform and
+ * opacity only. Delays come from page.tsx (--enter-delay).
+ */
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--enter-distance));
+  }
+}
+
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes settle {
+  0% {
+    opacity: 0;
+    transform: translateY(0.22em) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-0.02em) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.enter {
+  --enter-distance: 14px;
+  animation: enter-rise 600ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+.enter-support {
+  --enter-distance: 8px;
+  animation-duration: 520ms;
+}
+
+.enter-fade {
+  animation: enter-fade 500ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+/* transform needs a box: the figure stays one unbreakable token, as it was. */
+.settle {
+  display: inline-block;
+  animation: settle 560ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+
+/* "Computing…" shows only if the first result outlasts the hero's entrance. */
+.reveal-late {
+  animation: enter-fade 300ms var(--ease-out) 650ms both;
+}
+
+/*
+ * The placeholder holds the hero's height until the first result, so nothing below
+ * it jumps when the headline lands. Each value is the default headline's measured
+ * height at that width (four to seven lines on a phone, three from about 1216px).
+ * Only the placeholder: the headline itself sizes to its own lines, so a shorter one
+ * (another portfolio, a zoomed page) leaves no gap under it.
+ */
+.hero-placeholder {
+  min-height: 15.75rem;
+}
+
+@media (min-width: 420px) {
+  .hero-placeholder {
+    min-height: 13.5rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .hero-placeholder {
+    min-height: 14.375rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-placeholder {
+    min-height: 12.75rem;
+  }
+}
+
+@media (min-width: 1216px) {
+  .hero-placeholder {
+    min-height: 9.75rem;
+  }
+}
+
+/* Disclosure: its summary is the first-screen line; the full text opens under it. */
+.disclosure > summary {
+  list-style: none;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms var(--ease-out);
+}
+
+.disclosure > summary:hover .disclosure-toggle {
+  text-decoration-color: var(--readout);
+}
+
+.disclosure-chevron {
+  width: 0.875rem;
+  height: 0.875rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 200ms var(--ease-out);
+}
+
+.disclosure-chevron path {
+  vector-effect: non-scaling-stroke;
+}
+
+.disclosure[open] .disclosure-chevron {
+  transform: scaleY(-1);
+}
+
+.disclosure[open] .disclosure-body {
+  animation: enter-fade 200ms var(--ease-out) both;
+}
+
+/* A pressed button gives way a little, and springs back on release. */
+.press {
+  transition-property: color, border-color, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+
+.press:active {
+  transform: scale(0.97);
+}
+
+/*
+ * A readout's label: the plain name first, the precise term after it. On the
+ * scales the two stack; on the data lines they share a line until the desktop
+ * band, whose columns are too narrow for both.
+ */
+/* The label's own line height, so its lines are not the body's taller strut. */
+.readout-label {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.readout-name,
+.readout-term {
+  white-space: nowrap;
+}
+
+.readout-name {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--readout);
+}
+
+.readout-term {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--label);
+}
+
+/* On the narrowest phones a long name takes a second line rather than overflow. */
+.scale-readout .readout-name {
+  display: block;
+  font-weight: 700;
+  white-space: normal;
+}
+
+.scale-readout .readout-term {
+  display: block;
+}
+
+.dataline .readout-term {
+  margin-left: 0.375rem;
 }
 
 /*
@@ -156,7 +353,7 @@ input[type="range"] {
 }
 
 .scale-readout {
-  --readout-h: 6.5rem;
+  --readout-h: 7.25rem;
   --travel: calc(var(--readout-h) - 0.1875rem);
   position: relative;
   height: var(--readout-h);
@@ -191,7 +388,7 @@ input[type="range"] {
     background-color 200ms var(--ease-out-quart);
 }
 
-.dataline dt {
+.dataline dd {
   white-space: nowrap;
 }
 
@@ -232,13 +429,31 @@ input[type="range"] {
  */
 @media (min-width: 1200px) {
   .panel {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) repeat(2, minmax(0, 0.86fr));
+    grid-template-columns: repeat(4, minmax(0, 0.85fr)) repeat(2, minmax(0, 1.2fr));
     grid-template-rows: repeat(4, auto);
     column-gap: 1.5rem;
   }
 
+  /* Four data lines tall, so the scales and the lines beside them end together. */
   .scale-readout {
-    --readout-h: 8.75rem;
+    --readout-h: 10.75rem;
+  }
+
+  .dataline {
+    padding: 0.1875rem 0;
+  }
+
+  .dataline dd {
+    line-height: 1.25rem;
+  }
+
+  .dataline .readout-name {
+    line-height: 1.125rem;
+  }
+
+  .dataline .readout-term {
+    display: block;
+    margin-left: 0;
   }
 
   .panel > .scale-readout {
@@ -357,11 +572,22 @@ input[type="range"] {
   box-shadow: 0 0 0 1px var(--bg);
 }
 
+/* Reduced motion: no movement, no stagger. The first screen fades in together. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
+  }
+
+  .enter,
+  .enter-fade,
+  .settle {
+    animation: enter-fade 300ms var(--ease-out) both;
+  }
+
+  .press:active {
+    transform: none;
   }
 }
 
