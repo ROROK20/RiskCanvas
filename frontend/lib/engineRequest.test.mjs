@@ -96,6 +96,19 @@ test("the three reasons read differently, and all call the numbers in-browser es
   assert.match(demoCopy({ kind: "engine_error", status: null }).math, /could not be read/);
 });
 
+test("the first-screen status line says the numbers are in-browser estimates, and why, in every reason", () => {
+  // The long banner moved behind "How it works"; this short line is what stays
+  // on the first screen, so each reason must still read differently there.
+  const copies = [NO_ENGINE, { kind: "unreachable" }, { kind: "engine_error", status: 500 }].map(demoCopy);
+  assert.equal(new Set(copies.map((c) => c.status)).size, 3);
+  for (const copy of copies) assert.match(copy.status, /^Estimated in your browser[.:]/);
+  assert.equal(copies[0].status, "Estimated in your browser.");
+  assert.match(copies[1].status, /the engine could not be reached in time\.$/);
+  assert.match(copies[2].status, /the engine answered with an error \(HTTP 500\)\.$/);
+  assert.doesNotMatch(copies[2].status, /unreachable|could not be reached/i);
+  assert.match(demoCopy({ kind: "engine_error", status: null }).status, /the engine sent a reply that could not be read\.$/);
+});
+
 /** A request that records its signal and stays open until told. */
 function recording() {
   const calls = [];

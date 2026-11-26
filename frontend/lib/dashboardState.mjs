@@ -30,6 +30,17 @@ export const RECOMPUTE_CAPTION = {
 };
 
 /**
+ * The same, as the short status line that stays on the first screen (the full
+ * caption above sits behind "How it works"). Keyed like RECOMPUTE_CAPTION.
+ */
+export const RECOMPUTE_STATUS = {
+  none: "Computing…",
+  preview: "An in-browser preview until the engine responds.",
+  engine: "Showing the last engine result until the engine responds.",
+  demo: "Showing the last in-browser estimate until the engine responds.",
+};
+
+/**
  * The weights the engine actually analyses: the held weights rescaled to sum
  * to 1 (100% invested), or null when nothing is held. The API and the
  * in-browser estimate both normalise, so a slider total of 90% (AGG removed

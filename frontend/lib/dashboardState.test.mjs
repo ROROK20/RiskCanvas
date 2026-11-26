@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { analysedShares, heldFractions, RECOMPUTE_CAPTION } from "./dashboardState.mjs";
+import { analysedShares, heldFractions, RECOMPUTE_CAPTION, RECOMPUTE_STATUS } from "./dashboardState.mjs";
 
 test("an emptied portfolio holds nothing (the page shows 'add an asset', not stale numbers)", () => {
   // {SPY: 0} crashed the fallback and left the
@@ -23,6 +23,17 @@ test("the recompute caption says what is on screen", () => {
   // After an empty portfolio the caption claimed
   // "the last engine result" with nothing on screen.
   assert.match(RECOMPUTE_CAPTION.none, /no result yet/);
+});
+
+test("the first-screen status line says the same thing as the caption, for every source", () => {
+  // One short line per caption: a source with a caption but no status line
+  // would leave the first screen silent about what it shows.
+  assert.deepEqual(Object.keys(RECOMPUTE_STATUS).sort(), Object.keys(RECOMPUTE_CAPTION).sort());
+  assert.match(RECOMPUTE_STATUS.engine, /last engine result/);
+  assert.match(RECOMPUTE_STATUS.demo, /last in-browser estimate/);
+  assert.match(RECOMPUTE_STATUS.preview, /in-browser preview/);
+  assert.match(RECOMPUTE_STATUS.none, /^Computing/);
+  assert.doesNotMatch(RECOMPUTE_STATUS.none, /result|estimate/);
 });
 
 test("the analysed shares are the held weights rescaled to 100%", () => {

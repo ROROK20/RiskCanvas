@@ -73,12 +73,15 @@ export function demoReason(error) {
 }
 
 const ESTIMATES = "the numbers on this page are approximate in-browser estimates from the same synthetic series.";
+const IN_BROWSER = "Estimated in your browser";
 
 /**
  * Every string the page shows for in-browser numbers, by why it has no engine result.
+ * `status` is the short line that stays on the first screen, after "Synthetic
+ * inputs, not market data."; `math` is the full sentence behind "How it works".
  *
  * @param {DemoReason} reason
- * @returns {{ badge: string, title: string, footer: string, math: string }}
+ * @returns {{ badge: string, title: string, footer: string, math: string, status: string }}
  */
 export function demoCopy(reason) {
   const badge = "Demo data";
@@ -88,6 +91,7 @@ export function demoCopy(reason) {
       title: "This deployment has no engine connected: the numbers are in-browser estimates",
       footer: "Demo data: this deployment has no engine connected",
       math: `This deployment has no engine connected, so ${ESTIMATES}`,
+      status: `${IN_BROWSER}.`,
     };
   }
   if (reason.kind === "unreachable") {
@@ -96,14 +100,17 @@ export function demoCopy(reason) {
       title: "The engine could not be reached in time: the numbers are in-browser estimates",
       footer: "Demo data: the engine could not be reached in time",
       math: `The engine could not be reached in time, so ${ESTIMATES}`,
+      status: `${IN_BROWSER}: the engine could not be reached in time.`,
     };
   }
   const answered = reason.status === null ? "The engine sent a reply that could not be read" : `The engine answered with an error (HTTP ${reason.status})`;
+  const lowered = `${answered[0].toLowerCase()}${answered.slice(1)}`;
   return {
     badge,
     title: `${answered}: the numbers are in-browser estimates`,
-    footer: `Demo data: ${answered[0].toLowerCase()}${answered.slice(1)}`,
+    footer: `Demo data: ${lowered}`,
     math: `${answered}, so ${ESTIMATES}`,
+    status: `${IN_BROWSER}: ${lowered}.`,
   };
 }
 
