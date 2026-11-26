@@ -19,7 +19,7 @@ RiskCanvas is a Python library, REST API and demo dashboard for portfolio risk (
 <p align="center">
   <img src="docs/screenshot.png" alt="RiskCanvas — portfolio risk dashboard with VaR/CVaR, return distribution, Monte Carlo fan chart and crisis stress tests" width="100%">
   <br>
-  <em>Captured 2026-11-10. Build a portfolio and the real engine returns VaR/CVaR, a return distribution, a Monte-Carlo fan chart and six crisis stress scenarios. <code>docker compose up</code> for the full stack.</em>
+  <em>Captured 2026-11-26. Build a portfolio and the real engine returns VaR/CVaR, a return distribution, a Monte-Carlo fan chart and six crisis stress scenarios. <code>docker compose up</code> for the full stack.</em>
 </p>
 
 ---
@@ -80,9 +80,9 @@ FastAPI engine (:8004)  ──►  riskcanvas core: numpy / scipy
 
 > With no API configured, or if the API fails, the frontend
 > falls back to its in-browser demo data (a **"Demo data"** label lights up, and
-> the banner says which of the three happened: no engine connected, the engine could
-> not be reached in time, or it answered with an error), so `npm run build` and a
-> static, no-backend deploy still render.
+> the footer and the disclosure under the headline say which of the three happened:
+> no engine connected, the engine could not be reached in time, or it answered with
+> an error), so `npm run build` and a static, no-backend deploy still render.
 
 ### Deploy
 
@@ -703,7 +703,7 @@ a seeded one-factor model generated in the browser (`frontend/lib/mockRisk.ts`),
 not market data — plus the synthetic market series they load on, to the
 FastAPI service (`frontend/lib/liveRisk.ts` → `frontend/lib/api.ts`), which
 computes VaR / CVaR / stress (with a beta estimated from that market series) /
-Monte-Carlo with numpy/scipy. A banner on the page states that the inputs are
+Monte-Carlo with numpy/scipy. A line under the headline states that the inputs are
 synthetic in every state. With no API configured, or if the API fails, it falls
 back to approximate in-browser estimates from the same series (its stress
 scenarios compound beta × the engine's own calibrated paths, copied into
@@ -778,7 +778,7 @@ either image changes without the other, if the preview stops being the demo stat
 or if the engine stops computing the screenshot's cards from that request;
 `make smoke` fails if the demo stops showing the preview's cards. A deploy with an
 engine shows "Live engine" on the page and the same demo-state preview. Last
-captured 2026-11-10.
+captured 2026-11-26.
 
 **Live-fire smoke test** — end-to-end proof against the real engine: a
 beta-1 portfolio reproduces all six documented drawdowns over HTTP, a

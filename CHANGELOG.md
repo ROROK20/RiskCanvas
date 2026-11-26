@@ -21,6 +21,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - CI runs the test suite on the exact pins in `requirements.txt` (Python 3.12) on every push,
   beside the matrix on the newest versions. The pins were last tested by hand.
+- The dashboard's first screen opens on what the tool does ("RiskCanvas estimates how much a
+  mix of investments could drop."), then the headline. The synthetic-input banner is now one
+  line under the headline: "Synthetic inputs, not market data.", a status that names where
+  the numbers come from (for example "Estimated in your browser."), and a note that the
+  crash paths are synthetic, each matched to a crisis's documented S&P 500 drawdown. The full
+  disclosure is unchanged behind "How it works". The header badge, its tooltip and the
+  footer still say which state the page is in.
+- The risk readouts lead with a plain name, then the precise term: "Bad-day loss · VaR 95%,
+  1 day", "Deepest fall · Max drawdown", "Reward per risk · Sharpe ratio" and so on, in
+  sentence case. `docs/capture.json` records the new labels; the figures are unchanged.
+- The hero rises in once when it first renders and its figures settle after their lines;
+  a slider or preset changes them at once. Buttons give a little on press. With reduced
+  motion the first screen fades in, with no movement.
+- A "Built by Rohan Khiani" link in the header and footer.
 
 ### Removed
 
